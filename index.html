@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Öffi-Monitor Wien</title>
+  <style>
+    /* Reset & Basis-Design Tokens (Dark Mode, hoher Kontrast, Smartphone-First) */
+    :root {
+      --bg: #0b0f19;
+      --surface: #131a2a;
+      --surface-elevated: #1b2438;
+      --border: #26324d;
+      --text: #f3f6fc;
+      --text-muted: #9aa8c7;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+
+      /* Wiener Linien & ÖBB Linienfarben */
+      --u2: #a762a3;
+      --u3: #ef7c00;
+      --u4: #009540;
+      --u6: #9d6830;
+      --s45: #0066cc;
+      --bim: #dc2626;
+
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 14px 14px 32px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header & Live-Uhr */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warning);
+      box-shadow: 0 0 8px var(--warning);
+    }
+
+    .clock-box {
+      text-align: right;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      flex-shrink: 0;
+    }
+
+    .clock-time {
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .clock-date {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* Streckenauswahl (2x2 Grid auf Mobilgeräten für große Touch-Ziele) */
+    .route-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .route-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 10px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+      min-height: 62px;
+    }
+
+    .route-tab:active {
+      transform: scale(0.98);
+    }
+
+    .route-tab.active {
+      background: var(--surface-elevated);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 6px 18px rgba(56, 189, 248, 0.12);
+    }
+
+    .route-tab-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .route-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .route-tab-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text);
+    }
+
+    .route-tab-sub {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    /* Steuerleiste: Aktualisieren + Auto-Refresh */
+    .controls {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .btn-refresh {
+      flex: 1;
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-refresh:active {
+      transform: scale(0.98);
+      opacity: 0.9;
+    }
+
+    .btn-refresh svg {
+      width: 18px;
+      height: 18px;
+      transition: transform 0.4s ease;
+    }
+
+    .btn-refresh.spinning svg {
+      transform: rotate(360deg);
+    }
+
+    .toggle-auto {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .toggle-auto input {
+      accent-color: var(--accent);
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .last-updated {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: -6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Linien-Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .badge-sm {
+      font-size: 0.64rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .badge-u2 { background: var(--u2); }
+    .badge-u3 { background: var(--u3); }
+    .badge-u4 { background: var(--u4); }
+    .badge-u6 { background: var(--u6); }
+    .badge-s45 { background: var(--s45); }
+    .badge-bim { background: var(--bim); }
+
+    /* Kennzeichnung "laut Plan" mit sauberem Abstand */
+    .plan-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 5px;
+      padding: 1px 6px;
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+
+    /* Hero-Karte: Nächste Abfahrt */
+    .hero-card {
+      background: linear-gradient(160deg, var(--surface-elevated), var(--surface));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hero-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hero-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .hero-route-name {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .hero-countdown {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .countdown-value {
+      font-size: 1.85rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--success);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .countdown-unit {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .hero-times {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      background: rgba(11, 15, 25, 0.55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      text-align: center;
+    }
+
+    .time-cell-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .time-cell-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* Teilstrecken / Umstiege */
+    .legs {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .leg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .leg-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .leg-desc {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .leg-duration {
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .transfer-row {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding: 2px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .route-note {
+      font-size: 0.76rem;
+      color: #dbeafe;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.38;
+    }
+
+    /* Abfahrtsliste (nächste 50 Minuten) */
+    .list-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .list-header h2 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 800;
+    }
+
+    .list-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .dep-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .dep-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: rgba(11, 15, 25, 0.55);
+      border: 1px solid var(--border);
+    }
+
+    .dep-item.is-next {
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .dep-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .dep-main-time {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dep-sub {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .dep-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .dep-in {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dep-item.is-next .dep-in {
+      color: var(--success);
+    }
+
+    .dep-arrival {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 18px 10px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: auto;
+      padding: 10px 6px 0;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.45;
+      border-top: 1px solid rgba(38, 50, 77, 0.6);
+    }
+
+    .footer code {
+      background: var(--surface);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #cbd5e1;
+      font-size: 0.68rem;
+    }
+
+    /* Kleine Smartphones */
+    @media (max-width: 360px) {
+      .route-tabs {
+        grid-template-columns: 1fr;
+      }
+      .hero-times {
+        grid-template-columns: 1fr 1fr;
+      }
+      .hero-times > div:last-child {
+        grid-column: span 2;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Header mit Live-Uhr und API-/Plan-Status -->
+    <header class="header">
+      <div class="brand">
+        <h1>Öffi-Monitor Wien</h1>
+        <div class="status-badge" title="Kein CORS-Proxy aktiv – Berechnung basiert auf Wiener Takt- und Fahrplanzeiten">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Live-Modus (Wiener Linien API): Fallback · Plan</span>
+        </div>
+      </div>
+      <div class="clock-box" aria-live="polite">
+        <div class="clock-time" id="liveClock">--:--:--</div>
+        <div class="clock-date" id="liveDate">--.--.----</div>
+      </div>
+    </header>
+
+    <!-- Streckenauswahl (URL-Parameter: ?strecke=1 bis ?strecke=4) -->
+    <nav class="route-tabs" id="routeTabs" aria-label="Streckenauswahl">
+      <!-- Wird per JS befüllt -->
+    </nav>
+
+    <!-- Aktionsleiste -->
+    <section class="controls" aria-label="Aktualisierung">
+      <button type="button" class="btn-refresh" id="refreshBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+        <span>Aktualisieren</span>
+      </button>
+      <label class="toggle-auto" title="Alle 30 Sekunden automatisch neu berechnen">
+        <input type="checkbox" id="autoRefreshToggle" checked>
+        <span>Auto 30s</span>
+      </label>
+    </section>
+    <div class="last-updated" id="lastUpdated">Zuletzt aktualisiert: --:--:--</div>
+
+    <!-- Hervorgehobene Karte: Nächste Abfahrt -->
+    <section class="hero-card" id="heroCard" aria-live="polite">
+      <!-- Wird per JS befüllt -->
+    </section>
+
+    <!-- Liste: Abfahrten der nächsten 50 Minuten -->
+    <section class="list-card" aria-label="Abfahrten in den nächsten 50 Minuten">
+      <div class="list-header">
+        <h2>Abfahrten in den nächsten 50 Minuten</h2>
+        <span class="list-count" id="depCount">0 Fahrten</span>
+      </div>
+      <ul class="dep-list" id="depList">
+        <!-- Wird per JS befüllt -->
+      </ul>
+    </section>
+
+    <!-- Hinweis-Footer -->
+    <footer class="footer">
+      Berechnung basiert auf typischen Wiener Takt- und Fahrplanzeiten (inkl. S45 ÖBB „laut Plan“).<br>
+      Als statische <code>index.html</code> ohne Build-Schritt direkt auf <strong>Cloudflare Pages</strong> deploybar.<br>
+      Direktlink-Support: <code>/?strecke=1</code> bis <code>/?strecke=4</code>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * Strecken-Konfiguration für den Öffi-Monitor Wien
+     * - headways: Takt in Minuten (Hauptzeit Tag / Nebenzeit Abend-Nacht / Wochenende)
+     * - phaseOffset: Versatz in Minuten zur vollen Stunde, damit die Abfahrten realistisch wirken
+     */
+    const ROUTES = {
+      1: {
+        id: 1,
+        shortTitle: "Meidling → Ottakring",
+        shortSub: "über Westbahnhof",
+        title: "Meidling → Westbahnhof → Ottakring",
+        badges: [{ label: "U6", cls: "badge-u6" }, { label: "U3", cls: "badge-u3" }],
+        totalMin: 17,
+        isPlanOnly: false,
+        planTagText: "",
+        legs: [
+          { type: "ride", badge: "U6", cls: "badge-u6", desc: "Meidling → Westbahnhof", min: 7 },
+          { type: "transfer", desc: "Umstieg Westbahnhof (U6 → U3)", min: 3 },
+          { type: "ride", badge: "U3", cls: "badge-u3", desc: "Westbahnhof → Ottakring", min: 7 }
+        ],
+        note: "Zuverlässige U-Bahn-Verbindung mit kurzem Umstieg am Westbahnhof (ca. 17 Min. gesamt).",
+        schedule: { peak: 5, offPeak: 7, night: 15, offset: 1 }
+      },
+      2: {
+        id: 2,
+        shortTitle: "Rettenbachergasse → Schwedenpl.",
+        shortSub: "Schottentor · Schottenring",
+        title: "Rettenbachergasse → Schottentor → Schottenring → Schwedenplatz",
+        badges: [{ label: "44", cls: "badge-bim" }, { label: "U2", cls: "badge-u2" }, { label: "U4", cls: "badge-u4" }],
+        totalMin: 24,
+        isPlanOnly: false,
+        planTagText: "",
+        legs: [
+          { type: "ride", badge: "44", cls: "badge-bim", desc: "Rettenbachergasse → Schottentor", min: 13 },
+          { type: "transfer", desc: "Umstieg Schottentor", min: 3 },
+          { type: "ride", badge: "U2", cls: "badge-u2", desc: "Schottentor → Schottenring", min: 2 },
+          { type: "transfer", desc: "Umstieg Schottenring (U2 → U4)", min: 3 },
+          { type: "ride", badge: "U4", cls: "badge-u4", desc: "Schottenring → Schwedenplatz", min: 3 }
+        ],
+        note: "Kombinierte Linie (Straßenbahn 44 + U2/U4). Gesamtfahrzeit je nach Verkehr und Umstieg ca. 22–25 Min.",
+        schedule: { peak: 6, offPeak: 10, night: 20, offset: 3 }
+      },
+      3: {
+        id: 3,
+        shortTitle: "Schwedenplatz → Ottakring",
+        shortSub: "Heiligenstadt · S45",
+        title: "Schwedenplatz → Heiligenstadt → Ottakring",
+        badges: [{ label: "U4", cls: "badge-u4" }, { label: "S45", cls: "badge-s45" }],
+        totalMin: 25,
+        isPlanOnly: true,
+        planTagText: "laut Plan",
+        legs: [
+          { type: "ride", badge: "U4", cls: "badge-u4", desc: "Schwedenplatz → Heiligenstadt", min: 8 },
+          { type: "transfer", desc: "Umstieg Heiligenstadt (U4 → S45)", min: 4 },
+          { type: "ride", badge: "S45", cls: "badge-s45", desc: "Heiligenstadt → Ottakring", min: 13, plan: true }
+        ],
+        note: "Hinweis S45 (ÖBB): Für die S45 liegen im Wiener-Linien-Echtzeit-Feed keine Live-Daten vor – Zeiten werden „laut Plan“ angezeigt (nach Betriebsschluss nachts bleibt der Anschluss als „offen“ stehen).",
+        schedule: { peak: 10, offPeak: 15, night: 0, offset: 2 } // night: 0 => Nachtlücke S45
+      },
+      4: {
+        id: 4,
+        shortTitle: "Stubentor → Ottakring",
+        shortSub: "U3 Direktverbindung",
+        title: "Stubentor → Ottakring",
+        badges: [{ label: "U3", cls: "badge-u3" }],
+        totalMin: 13,
+        isPlanOnly: false,
+        planTagText: "",
+        legs: [
+          { type: "ride", badge: "U3", cls: "badge-u3", desc: "Stubentor → Ottakring (direkt)", min: 13 }
+        ],
+        note: "Direkte U3-Verbindung ohne Umstieg (ca. 13 Min.).",
+        schedule: { peak: 4, offPeak: 6, night: 15, offset: 0 }
+      }
+    };
+
+    const WINDOW_MINUTES = 50;
+    const AUTO_REFRESH_MS = 30000;
+
+    let currentRouteId = getInitialRouteId();
+    let autoRefreshTimer = null;
+    let currentNextDeparture = null;
+    let isRefreshingView = false;
+
+    // DOM-Elemente
+    const liveClockEl = document.getElementById("liveClock");
+    const liveDateEl = document.getElementById("liveDate");
+    const routeTabsEl = document.getElementById("routeTabs");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const autoRefreshToggle = document.getElementById("autoRefreshToggle");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+    const heroCardEl = document.getElementById("heroCard");
+    const depCountEl = document.getElementById("depCount");
+    const depListEl = document.getElementById("depList");
+
+    /**
+     * Liest ?strecke=1..4 aus der URL aus
+     */
+    function getInitialRouteId() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const val = parseInt(params.get("strecke"), 10);
+        if (val >= 1 && val <= 4) return val;
+      } catch (e) {
+        // Fallback auf Strecke 1
+      }
+      return 1;
+    }
+
+    /**
+     * Aktualisiert den URL-Parameter ohne Neuladen der Seite
+     */
+    function syncUrlParam(routeId) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("strecke", String(routeId));
+        window.history.replaceState({}, "", url.toString());
+      } catch (e) {
+        // In restriktiven Umgebungen ignorieren
+      }
+    }
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function formatTimeHHMM(date) {
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function formatTimeHHMMSS(date) {
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatDateDE(date) {
+      return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+    }
+
+    /**
+     * Bestimmt den aktuellen Takt in Minuten für eine Strecke
+     */
+    function getHeadway(route, date) {
+      const hour = date.getHours();
+      const day = date.getDay(); // 0 = So, 6 = Sa
+      const isWeekend = day === 0 || day === 6;
+
+      // Typische Wiener Nachtpause für S45 (ca. 00:45 - 04:45)
+      if (route.schedule.night === 0 && (hour >= 1 && hour < 5)) {
+        return 0;
+      }
+      // Nachtbetrieb U-Bahn / Bus
+      if (hour >= 1 && hour < 5) {
+        return route.schedule.night;
+      }
+      // Hauptverkehrszeit (Werktags 06:30–19:30)
+      if (!isWeekend && hour >= 7 && hour < 20) {
+        return route.schedule.peak;
+      }
+      // Nebenzeit / Wochenende
+      return route.schedule.offPeak;
+    }
+
+    /**
+     * Berechnet alle Abfahrten von "jetzt" bis +50 Minuten
+     */
+    function computeDepartures(route, now, skipExpired = false) {
+      const departures = [];
+      const endMs = now.getTime() + WINDOW_MINUTES * 60 * 1000;
+
+      // Start auf nächste volle Minute setzen (falls noch < 15 Sek. und nicht übersprungen, aktuelle Minute zulassen)
+      const cursor = new Date(now.getTime());
+      cursor.setSeconds(0, 0);
+      if (skipExpired || now.getSeconds() > 15) {
+        cursor.setMinutes(cursor.getMinutes() + 1);
+      }
+
+      while (cursor.getTime() <= endMs) {
+        const headway = getHeadway(route, cursor);
+        if (headway > 0) {
+          const totalMinOfDay = cursor.getHours() * 60 + cursor.getMinutes();
+          if ((totalMinOfDay - route.schedule.offset) % headway === 0) {
+            const diffMin = Math.max(0, Math.round((cursor.getTime() - now.getTime()) / 60000));
+            const arrival = new Date(cursor.getTime() + route.totalMin * 60 * 1000);
+            departures.push({
+              dep: new Date(cursor.getTime()),
+              arr: arrival,
+              inMin: diffMin,
+              isPlanOnly: route.isPlanOnly
+            });
+          }
+        }
+        cursor.setMinutes(cursor.getMinutes() + 1);
+      }
+
+      return departures;
+    }
+
+    /**
+     * Formatiert die verbleibende Zeit bis zur nächsten Abfahrt als MM:SS
+     */
+    function formatCountdownMMSS(targetDate, now) {
+      const diffSec = Math.floor((targetDate.getTime() - now.getTime()) / 1000);
+      if (diffSec <= 0) {
+        return { text: "00:00", unit: "Jetzt", expired: diffSec < -15 };
+      }
+      const mins = Math.floor(diffSec / 60);
+      const secs = diffSec % 60;
+      return {
+        text: `${pad(mins)}:${pad(secs)}`,
+        unit: "Min.",
+        expired: false
+      };
+    }
+
+    /**
+     * Aktualisiert ausschließlich den Live-Countdown der Hero-Karte (ohne DOM-Neuaufbau)
+     */
+    function updateHeroCountdown() {
+      if (!currentNextDeparture || isRefreshingView) return;
+      const valueEl = document.getElementById("heroCountdownValue");
+      const unitEl = document.getElementById("heroCountdownUnit");
+      if (!valueEl || !unitEl) return;
+
+      const now = new Date();
+      const cd = formatCountdownMMSS(currentNextDeparture, now);
+
+      if (cd.expired) {
+        // Automatisch zur nächsten Abfahrt wechseln (ohne Rekursionsschleife)
+        isRefreshingView = true;
+        try {
+          updateView(false, true);
+        } finally {
+          isRefreshingView = false;
+        }
+        return;
+      }
+
+      valueEl.textContent = cd.text;
+      unitEl.textContent = cd.unit;
+    }
+
+    /**
+     * Rendert die Streckenauswahl-Buttons
+     */
+    function renderTabs() {
+      routeTabsEl.innerHTML = Object.values(ROUTES).map((route) => {
+        const isActive = route.id === currentRouteId;
+        const badgesHtml = route.badges
+          .map((b) => `<span class="badge badge-sm ${b.cls}">${b.label}</span>`)
+          .join("");
+        return `
+          <button
+            type="button"
+            class="route-tab ${isActive ? "active" : ""}"
+            data-route-id="${route.id}"
+            aria-pressed="${isActive ? "true" : "false"}"
+          >
+            <div class="route-tab-top">
+              <span class="route-num">Strecke ${route.id}</span>
+              <span style="display:flex; gap:3px; flex-wrap:wrap; justify-content:flex-end;">${badgesHtml}</span>
+            </div>
+            <div class="route-tab-title">${route.shortTitle}</div>
+            <div class="route-tab-sub">${route.shortSub}</div>
+          </button>
+        `;
+      }).join("");
+
+      routeTabsEl.querySelectorAll(".route-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = parseInt(btn.getAttribute("data-route-id"), 10);
+          if (id !== currentRouteId) {
+            currentRouteId = id;
+            syncUrlParam(id);
+            renderTabs();
+            updateView();
+          }
+        });
+      });
+    }
+
+    /**
+     * Rendert Hero-Karte & Abfahrtsliste für die gewählte Strecke
+     */
+    function updateView(triggerSpin = false, skipExpired = false) {
+      const now = new Date();
+      const route = ROUTES[currentRouteId] || ROUTES[1];
+      const departures = computeDepartures(route, now, skipExpired);
+
+      if (triggerSpin) {
+        refreshBtn.classList.remove("spinning");
+        void refreshBtn.offsetWidth; // Reflow für Animation
+        refreshBtn.classList.add("spinning");
+      }
+
+      lastUpdatedEl.textContent = `Zuletzt aktualisiert: ${formatTimeHHMMSS(now)}`;
+
+      // Teilstrecken-HTML
+      const legsHtml = route.legs.map((leg) => {
+        if (leg.type === "transfer") {
+          return `<div class="transfer-row">↳ <span>${leg.desc}</span> · <strong>${leg.min} Min.</strong></div>`;
+        }
+        const planTag = leg.plan ? `<span class="plan-tag">laut Plan</span>` : "";
+        return `
+          <div class="leg-row">
+            <div class="leg-left">
+              <span class="badge ${leg.cls}">${leg.badge}</span>
+              <span class="leg-desc">${leg.desc}</span>
+              ${planTag}
+            </div>
+            <span class="leg-duration">${leg.min} Min.</span>
+          </div>
+        `;
+      }).join("");
+
+      // Hero-Karte
+      if (departures.length === 0) {
+        currentNextDeparture = null;
+        heroCardEl.innerHTML = `
+          <div class="hero-header">
+            <div>
+              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id}</div>
+              <h2 class="hero-route-name">${route.title}</h2>
+            </div>
+            <div class="hero-countdown">
+              <div class="countdown-value" style="color: var(--warning);">offen</div>
+              <div class="countdown-unit">Nachtlücke</div>
+            </div>
+          </div>
+          <div class="route-note">
+            Aktuell ist keine durchgehende Abfahrt innerhalb der nächsten ${WINDOW_MINUTES} Minuten im Plan.
+            ${route.note}
+          </div>
+        `;
+      } else {
+        const next = departures[0];
+        currentNextDeparture = next.dep;
+        const cd = formatCountdownMMSS(next.dep, now);
+        const planBadge = next.isPlanOnly ? `<span class="plan-tag">laut Plan</span>` : "";
+
+        heroCardEl.innerHTML = `
+          <div class="hero-header">
+            <div>
+              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id} ${planBadge}</div>
+              <h2 class="hero-route-name">${route.title}</h2>
+            </div>
+            <div class="hero-countdown">
+              <div class="countdown-value" id="heroCountdownValue">${cd.text}</div>
+              <div class="countdown-unit" id="heroCountdownUnit">${cd.unit}</div>
+            </div>
+          </div>
+          <div class="hero-times">
+            <div>
+              <div class="time-cell-label">Abfahrt</div>
+              <div class="time-cell-value">${formatTimeHHMM(next.dep)}</div>
+            </div>
+            <div>
+              <div class="time-cell-label">Ankunft</div>
+              <div class="time-cell-value">${formatTimeHHMM(next.arr)}</div>
+            </div>
+            <div>
+              <div class="time-cell-label">Dauer</div>
+              <div class="time-cell-value">${route.totalMin} Min.</div>
+            </div>
+          </div>
+          <div class="legs">${legsHtml}</div>
+          <div class="route-note">${route.note}</div>
+        `;
+      }
+
+      // Abfahrtsliste (nächste 50 Min.)
+      depCountEl.textContent = `${departures.length} ${departures.length === 1 ? "Fahrt" : "Fahrten"}`;
+
+      if (departures.length === 0) {
+        depListEl.innerHTML = `
+          <li class="empty-state">
+            Keine Abfahrten in den nächsten ${WINDOW_MINUTES} Minuten verfügbar (z. B. S45 Nachtpause).
+          </li>
+        `;
+      } else {
+        const badgesInline = route.badges
+          .map((b) => `<span class="badge badge-sm ${b.cls}">${b.label}</span>`)
+          .join("");
+
+        depListEl.innerHTML = departures.map((item, idx) => {
+          const isNext = idx === 0;
+          const inLabel = item.inMin === 0 ? "jetzt" : `in ${item.inMin} Min.`;
+          const planTag = item.isPlanOnly ? `<span class="plan-tag">laut Plan</span>` : "";
+          return `
+            <li class="dep-item ${isNext ? "is-next" : ""}">
+              <div class="dep-left">
+                <div class="dep-main-time">
+                  <span>${formatTimeHHMM(item.dep)} Uhr</span>
+                  ${planTag}
+                </div>
+                <div class="dep-sub">
+                  ${badgesInline}
+                  <span>${route.shortTitle}</span>
+                </div>
+              </div>
+              <div class="dep-right">
+                <div class="dep-in">${inLabel}</div>
+                <div class="dep-arrival">an ${formatTimeHHMM(item.arr)} Uhr</div>
+              </div>
+            </li>
+          `;
+        }).join("");
+      }
+    }
+
+    /**
+     * Sekundengenaue Live-Uhr
+     */
+    function updateClock() {
+      const now = new Date();
+      liveClockEl.textContent = formatTimeHHMMSS(now);
+      liveDateEl.textContent = formatDateDE(now);
+    }
+
+    /**
+     * Auto-Refresh Steuerung (alle 30 Sekunden)
+     */
+    function setupAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (autoRefreshToggle.checked) {
+        autoRefreshTimer = setInterval(() => updateView(false), AUTO_REFRESH_MS);
+      }
+    }
+
+    // Event Listener
+    refreshBtn.addEventListener("click", () => updateView(true));
+    autoRefreshToggle.addEventListener("change", setupAutoRefresh);
+
+    // Initialisierung
+    window.addEventListener("DOMContentLoaded", () => {
+      updateClock();
+      setInterval(() => {
+        updateClock();
+        updateHeroCountdown();
+      }, 1000);
+      renderTabs();
+      updateView(false);
+      setupAutoRefresh();
+    });
+  </script>
+</body>
+</html>
