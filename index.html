@@ -8,7 +8,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Öffi-Monitor Wien</title>
   <style>
-    /* Reset & Basis-Design Tokens (Dark Mode, hoher Kontrast, Smartphone-First) */
     :root {
       --bg: #0b0f19;
       --surface: #131a2a;
@@ -19,8 +18,8 @@
       --accent: #38bdf8;
       --success: #22c55e;
       --warning: #f59e0b;
+      --danger: #ef4444;
 
-      /* Wiener Linien & ÖBB Linienfarben */
       --u2: #a762a3;
       --u3: #ef7c00;
       --u4: #009540;
@@ -58,7 +57,6 @@
       gap: 14px;
     }
 
-    /* Header & Live-Uhr */
     .header {
       display: flex;
       align-items: center;
@@ -102,6 +100,11 @@
       box-shadow: 0 0 8px var(--warning);
     }
 
+    .status-dot.live {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
     .clock-box {
       text-align: right;
       background: var(--surface);
@@ -123,7 +126,6 @@
       color: var(--text-muted);
     }
 
-    /* Streckenauswahl */
     .route-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -152,7 +154,7 @@
 
     .route-tab.active {
       background: var(--surface-elevated);
-      border: 2px solid #ef4444;
+      border: 2px solid var(--danger);
       box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.45), 0 6px 18px rgba(239, 68, 68, 0.22);
     }
 
@@ -185,7 +187,33 @@
       line-height: 1.2;
     }
 
-    /* Steuerleiste */
+    /* Richtungs-Umschalter */
+    .dir-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .dir-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .dir-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
     .controls {
       display: flex;
       align-items: stretch;
@@ -258,7 +286,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Linien-Badges */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -296,11 +323,23 @@
       border: 1px solid rgba(245, 158, 11, 0.35);
       border-radius: 5px;
       padding: 1px 6px;
-      margin-left: 6px;
+      margin-left: 4px;
       white-space: nowrap;
     }
 
-    /* Hero-Karte */
+    .warn-tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 5px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+
     .hero-card {
       background: linear-gradient(160deg, var(--surface-elevated), var(--surface));
       border: 1px solid var(--border);
@@ -380,7 +419,6 @@
       margin-top: 2px;
     }
 
-    /* Teilstrecken & Umstiegs-Weiterfahrten */
     .legs {
       display: flex;
       flex-direction: column;
@@ -440,6 +478,11 @@
       gap: 6px;
     }
 
+    .transfer-row.tight {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+
     .transfer-main {
       display: flex;
       align-items: center;
@@ -464,7 +507,6 @@
       line-height: 1.38;
     }
 
-    /* Abfahrtsliste (nächste 50 Minuten) */
     .list-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -604,7 +646,6 @@
       font-size: 0.85rem;
     }
 
-    /* Footer */
     .footer {
       margin-top: auto;
       padding: 10px 6px 0;
@@ -638,13 +679,12 @@
 </head>
 <body>
   <main class="app">
-    <!-- Header mit Live-Uhr und API-/Plan-Status -->
     <header class="header">
       <div class="brand">
         <h1>Öffi-Monitor Wien</h1>
-        <div class="status-badge" title="Kein CORS-Proxy aktiv – Berechnung basiert auf Wiener Takt- und Fahrplanzeiten">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>Live-Modus (Wiener Linien API): Fallback · Plan</span>
+        <div class="status-badge" id="apiStatusBadge">
+          <span class="status-dot" id="apiStatusDot" aria-hidden="true"></span>
+          <span id="apiStatusText">Live-Modus (Wiener Linien API): Fallback · Plan</span>
         </div>
       </div>
       <div class="clock-box" aria-live="polite">
@@ -653,10 +693,13 @@
       </div>
     </header>
 
-    <!-- Streckenauswahl (URL-Parameter: ?strecke=1 bis ?strecke=4) -->
     <nav class="route-tabs" id="routeTabs" aria-label="Streckenauswahl"></nav>
 
-    <!-- Aktionsleiste -->
+    <div class="dir-bar" role="group" aria-label="Fahrtrichtung">
+      <button type="button" class="dir-btn active" id="dirForwardBtn" aria-pressed="true">Hinweg</button>
+      <button type="button" class="dir-btn" id="dirReturnBtn" aria-pressed="false">⇄ Gegenrichtung</button>
+    </div>
+
     <section class="controls" aria-label="Aktualisierung">
       <button type="button" class="btn-refresh" id="refreshBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -672,10 +715,8 @@
     </section>
     <div class="last-updated" id="lastUpdated">Zuletzt aktualisiert: --:--:--</div>
 
-    <!-- Hervorgehobene Karte: Nächste Abfahrt -->
     <section class="hero-card" id="heroCard" aria-live="polite"></section>
 
-    <!-- Liste: Abfahrten der nächsten 50 Minuten -->
     <section class="list-card" aria-label="Abfahrten in den nächsten 50 Minuten">
       <div class="list-header">
         <h2>Abfahrten in den nächsten 50 Minuten</h2>
@@ -684,11 +725,9 @@
       <ul class="dep-list" id="depList"></ul>
     </section>
 
-    <!-- Hinweis-Footer -->
     <footer class="footer">
-      Berechnung basiert auf typischen Wiener Takt- und Fahrplanzeiten (inkl. S45 ÖBB „laut Plan“).<br>
-      Als statische <code>index.html</code> ohne Build-Schritt direkt auf <strong>Cloudflare Pages</strong> deploybar.<br>
-      Direktlink-Support: <code>/?strecke=1</code> bis <code>/?strecke=4</code>
+      Berechnung basiert auf Wiener Takt- &amp; Silvester-Sonderfahrplan (inkl. S45 ÖBB „laut Plan“). Optionaler Live-Proxy: <code>/api/monitor</code>.<br>
+      Direktlink-Support: <code>/?strecke=1</code> bis <code>/?strecke=4</code> sowie <code>&amp;dir=return</code>
     </footer>
   </main>
 
@@ -702,6 +741,7 @@
         badges: [{ label: "U6", cls: "badge-u6" }, { label: "U3", cls: "badge-u3" }],
         totalMin: 17,
         isPlanOnly: false,
+        stopIds: [4121, 4907],
         legs: [
           { type: "ride", badge: "U6", cls: "badge-u6", desc: "Meidling → Westbahnhof", min: 7 },
           { type: "transfer", station: "Westbahnhof", desc: "Umstieg Westbahnhof (U6 → U3)", min: 3 },
@@ -718,6 +758,7 @@
         badges: [{ label: "44", cls: "badge-bim" }, { label: "U2", cls: "badge-u2" }, { label: "U4", cls: "badge-u4" }],
         totalMin: 24,
         isPlanOnly: false,
+        stopIds: [4118, 4606],
         legs: [
           { type: "ride", badge: "44", cls: "badge-bim", desc: "Rettenbachergasse → Schottentor", min: 13 },
           { type: "transfer", station: "Schottentor", desc: "Umstieg Schottentor (44 → U2)", min: 3 },
@@ -725,8 +766,8 @@
           { type: "transfer", station: "Schottenring", desc: "Umstieg Schottenring (U2 → U4)", min: 3 },
           { type: "ride", badge: "U4", cls: "badge-u4", desc: "Schottenring → Schwedenplatz", min: 3 }
         ],
-        note: "Kombinierte Linie (Straßenbahn 44 + U2/U4). Gesamtfahrzeit je nach Verkehr und Umstieg ca. 22–25 Min.",
-        schedule: { peak: 6, offPeak: 10, night: 20, offset: 3 }
+        note: "Kombinierte Linie (Straßenbahn 44 + U2/U4). Bei Großveranstaltungen in der Innenstadt Umleitungen/Stationssperren beachten.",
+        schedule: { peak: 6, offPeak: 10, night: 15, offset: 3 }
       },
       3: {
         id: 3,
@@ -736,13 +777,14 @@
         badges: [{ label: "U4", cls: "badge-u4" }, { label: "S45", cls: "badge-s45" }],
         totalMin: 25,
         isPlanOnly: true,
+        stopIds: [4606, 4115],
         legs: [
           { type: "ride", badge: "U4", cls: "badge-u4", desc: "Schwedenplatz → Heiligenstadt", min: 8 },
           { type: "transfer", station: "Heiligenstadt", desc: "Umstieg Heiligenstadt (U4 → S45)", min: 4 },
           { type: "ride", badge: "S45", cls: "badge-s45", desc: "Heiligenstadt → Ottakring", min: 13, plan: true }
         ],
-        note: "Hinweis S45 (ÖBB): Für die S45 liegen im Wiener-Linien-Echtzeit-Feed keine Live-Daten vor – Zeiten werden „laut Plan“ angezeigt.",
-        schedule: { peak: 10, offPeak: 15, night: 0, offset: 2 }
+        note: "Hinweis S45 (ÖBB): Im Wiener-Linien-Echtzeit-Feed liegen teils keine Live-Daten vor – Zeiten werden „laut Plan“ angezeigt.",
+        schedule: { peak: 10, offPeak: 15, night: 15, offset: 2 }
       },
       4: {
         id: 4,
@@ -752,6 +794,7 @@
         badges: [{ label: "U3", cls: "badge-u3" }],
         totalMin: 13,
         isPlanOnly: false,
+        stopIds: [4912],
         legs: [
           { type: "ride", badge: "U3", cls: "badge-u3", desc: "Stubentor → Ottakring (direkt)", min: 13 }
         ],
@@ -764,6 +807,7 @@
     const AUTO_REFRESH_MS = 30000;
 
     let currentRouteId = getInitialRouteId();
+    let isReturnDirection = getInitialDirection();
     let autoRefreshTimer = null;
     let currentNextDeparture = null;
     let isRefreshingView = false;
@@ -771,12 +815,16 @@
     const liveClockEl = document.getElementById("liveClock");
     const liveDateEl = document.getElementById("liveDate");
     const routeTabsEl = document.getElementById("routeTabs");
+    const dirForwardBtn = document.getElementById("dirForwardBtn");
+    const dirReturnBtn = document.getElementById("dirReturnBtn");
     const refreshBtn = document.getElementById("refreshBtn");
     const autoRefreshToggle = document.getElementById("autoRefreshToggle");
     const lastUpdatedEl = document.getElementById("lastUpdated");
     const heroCardEl = document.getElementById("heroCard");
     const depCountEl = document.getElementById("depCount");
     const depListEl = document.getElementById("depList");
+    const apiStatusDotEl = document.getElementById("apiStatusDot");
+    const apiStatusTextEl = document.getElementById("apiStatusText");
 
     function getInitialRouteId() {
       try {
@@ -787,12 +835,65 @@
       return 1;
     }
 
-    function syncUrlParam(routeId) {
+    function getInitialDirection() {
+      try {
+        return new URLSearchParams(window.location.search).get("dir") === "return";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function syncUrlParams(routeId, isReturn) {
       try {
         const url = new URL(window.location.href);
         url.searchParams.set("strecke", String(routeId));
+        if (isReturn) {
+          url.searchParams.set("dir", "return");
+        } else {
+          url.searchParams.delete("dir");
+        }
         window.history.replaceState({}, "", url.toString());
       } catch (e) {}
+    }
+
+    function reverseArrowText(text) {
+      const parts = text.split("→").map((s) => s.trim());
+      return parts.length > 1 ? parts.reverse().join(" → ") : text;
+    }
+
+    function getEffectiveRoute(route, isReturn) {
+      if (!isReturn) return route;
+
+      const reversedLegs = [...route.legs].reverse().map((leg) => ({ ...leg }));
+      for (let i = 0; i < reversedLegs.length; i++) {
+        const leg = reversedLegs[i];
+        if (leg.type === "ride") {
+          leg.desc = reverseArrowText(leg.desc);
+        } else if (leg.type === "transfer") {
+          const prevRide = reversedLegs.slice(0, i).reverse().find((x) => x.type === "ride");
+          const nextRide = reversedLegs.slice(i + 1).find((x) => x.type === "ride");
+          leg.nextBadge = nextRide ? nextRide.badge : "";
+          leg.nextCls = nextRide ? nextRide.cls : "";
+          leg.nextPlan = Boolean(nextRide && nextRide.plan);
+          if (prevRide && nextRide) {
+            leg.desc = `Umstieg ${leg.station} (${prevRide.badge} → ${nextRide.badge})`;
+          }
+        }
+      }
+
+      const headway = Math.max(1, route.schedule.peak || 5);
+      return {
+        ...route,
+        directionLabel: "Gegenrichtung",
+        shortTitle: reverseArrowText(route.shortTitle),
+        title: reverseArrowText(route.title),
+        badges: [...route.badges].reverse(),
+        legs: reversedLegs,
+        schedule: {
+          ...route.schedule,
+          offset: (route.schedule.offset + 2) % headway
+        }
+      };
     }
 
     function pad(num) {
@@ -811,20 +912,26 @@
       return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
     }
 
+    function isSilvesterNight(date) {
+      const isDec31Evening = date.getMonth() === 11 && date.getDate() === 31 && date.getHours() >= 20;
+      const isJan1Early = date.getMonth() === 0 && date.getDate() === 1 && date.getHours() < 5;
+      return isDec31Evening || isJan1Early;
+    }
+
     function getHeadway(route, date) {
       const hour = date.getHours();
       const day = date.getDay();
       const isWeekend = day === 0 || day === 6;
 
-      if (route.schedule.night === 0 && (hour >= 1 && hour < 5)) return 0;
+      if (isSilvesterNight(date)) {
+        if (hour >= 20 || hour < 3) return 10;
+        return 15;
+      }
       if (hour >= 1 && hour < 5) return route.schedule.night;
       if (!isWeekend && hour >= 7 && hour < 20) return route.schedule.peak;
       return route.schedule.offPeak;
     }
 
-    /**
-     * Berechnet für jede Fahrt die exakten Zeiten aller Teilstrecken und Umstiegs-Weiterfahrten.
-     */
     function buildLegSchedule(route, depDate) {
       const items = [];
       let cursor = new Date(depDate.getTime());
@@ -838,16 +945,16 @@
           cursor = end;
         } else {
           const arrivalAtStation = new Date(cursor.getTime());
-          const nextLeg = route.legs[i + 1];
+          const nextRide = route.legs.slice(i + 1).find((x) => x.type === "ride");
           const nextDep = new Date(arrivalAtStation.getTime() + leg.min * 60000);
           items.push({
             type: "transfer",
             leg,
             arrivalAtStation,
             nextDep,
-            nextBadge: nextLeg ? nextLeg.badge : "",
-            nextCls: nextLeg ? nextLeg.cls : "",
-            nextPlan: Boolean(nextLeg && nextLeg.plan)
+            nextBadge: leg.nextBadge || (nextRide ? nextRide.badge : ""),
+            nextCls: leg.nextCls || (nextRide ? nextRide.cls : ""),
+            nextPlan: typeof leg.nextPlan === "boolean" ? leg.nextPlan : Boolean(nextRide && nextRide.plan)
           });
           cursor = nextDep;
         }
@@ -861,7 +968,7 @@
 
       const cursor = new Date(now.getTime());
       cursor.setSeconds(0, 0);
-      if (skipExpired || now.getSeconds() > 15) {
+      if (skipExpired) {
         cursor.setMinutes(cursor.getMinutes() + 1);
       }
 
@@ -869,19 +976,22 @@
         const headway = getHeadway(route, cursor);
         if (headway > 0) {
           const totalMinOfDay = cursor.getHours() * 60 + cursor.getMinutes();
-          if ((totalMinOfDay - route.schedule.offset) % headway === 0) {
-            const diffMin = Math.max(0, Math.round((cursor.getTime() - now.getTime()) / 60000));
-            const legSchedule = buildLegSchedule(route, cursor);
-            const lastRide = [...legSchedule].reverse().find((x) => x.type === "ride");
-            const arrival = lastRide ? lastRide.end : new Date(cursor.getTime() + route.totalMin * 60000);
+          const offset = route.schedule.offset || 0;
+          if (((totalMinOfDay - offset) % headway + headway) % headway === 0) {
+            if (cursor.getTime() >= now.getTime() - 15000) {
+              const diffMin = Math.max(0, Math.round((cursor.getTime() - now.getTime()) / 60000));
+              const legSchedule = buildLegSchedule(route, cursor);
+              const lastRide = [...legSchedule].reverse().find((x) => x.type === "ride");
+              const arrival = lastRide ? lastRide.end : new Date(cursor.getTime() + route.totalMin * 60000);
 
-            departures.push({
-              dep: new Date(cursor.getTime()),
-              arr: arrival,
-              inMin: diffMin,
-              isPlanOnly: route.isPlanOnly,
-              legSchedule
-            });
+              departures.push({
+                dep: new Date(cursor.getTime()),
+                arr: arrival,
+                inMin: diffMin,
+                isPlanOnly: route.isPlanOnly,
+                legSchedule
+              });
+            }
           }
         }
         cursor.setMinutes(cursor.getMinutes() + 1);
@@ -927,9 +1037,17 @@
       unitEl.textContent = cd.unit;
     }
 
+    function renderDirectionButtons() {
+      dirForwardBtn.classList.toggle("active", !isReturnDirection);
+      dirForwardBtn.setAttribute("aria-pressed", String(!isReturnDirection));
+      dirReturnBtn.classList.toggle("active", isReturnDirection);
+      dirReturnBtn.setAttribute("aria-pressed", String(isReturnDirection));
+    }
+
     function renderTabs() {
-      routeTabsEl.innerHTML = Object.values(ROUTES).map((route) => {
-        const isActive = route.id === currentRouteId;
+      routeTabsEl.innerHTML = Object.values(ROUTES).map((baseRoute) => {
+        const route = getEffectiveRoute(baseRoute, isReturnDirection);
+        const isActive = baseRoute.id === currentRouteId;
         const badgesHtml = route.badges
           .map((b) => `<span class="badge badge-sm ${b.cls}">${b.label}</span>`)
           .join("");
@@ -937,11 +1055,11 @@
           <button
             type="button"
             class="route-tab ${isActive ? "active" : ""}"
-            data-route-id="${route.id}"
+            data-route-id="${baseRoute.id}"
             aria-pressed="${isActive ? "true" : "false"}"
           >
             <div class="route-tab-top">
-              <span class="route-num">Strecke ${route.id}</span>
+              <span class="route-num">Strecke ${baseRoute.id}</span>
               <span style="display:flex; gap:3px; flex-wrap:wrap; justify-content:flex-end;">${badgesHtml}</span>
             </div>
             <div class="route-tab-title">${route.shortTitle}</div>
@@ -955,44 +1073,55 @@
           const id = parseInt(btn.getAttribute("data-route-id"), 10);
           if (id !== currentRouteId) {
             currentRouteId = id;
-            syncUrlParam(id);
+            syncUrlParams(id, isReturnDirection);
             renderTabs();
-            updateView();
+            updateView(false, false);
+            probeLiveApi(ROUTES[id]);
           }
         });
       });
     }
 
+    function setDirection(nextReturn) {
+      if (isReturnDirection === nextReturn) return;
+      isReturnDirection = nextReturn;
+      syncUrlParams(currentRouteId, isReturnDirection);
+      renderDirectionButtons();
+      renderTabs();
+      updateView(false, false);
+    }
+
     function updateView(triggerSpin = false, skipExpired = false) {
       const now = new Date();
-      const route = ROUTES[currentRouteId] || ROUTES[1];
+      const baseRoute = ROUTES[currentRouteId] || ROUTES[1];
+      const route = getEffectiveRoute(baseRoute, isReturnDirection);
       const departures = computeDepartures(route, now, skipExpired);
 
       if (triggerSpin) {
         refreshBtn.classList.remove("spinning");
         void refreshBtn.offsetWidth;
         refreshBtn.classList.add("spinning");
+        probeLiveApi(baseRoute);
       }
 
       lastUpdatedEl.textContent = `Zuletzt aktualisiert: ${formatTimeHHMMSS(now)}`;
+
+      const dirLabel = isReturnDirection ? " · Gegenrichtung" : "";
 
       if (departures.length === 0) {
         currentNextDeparture = null;
         heroCardEl.innerHTML = `
           <div class="hero-header">
             <div>
-              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id}</div>
+              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id}${dirLabel}</div>
               <h2 class="hero-route-name">${route.title}</h2>
             </div>
             <div class="hero-countdown">
               <div class="countdown-value" style="color: var(--warning);">offen</div>
-              <div class="countdown-unit">Nachtlücke</div>
+              <div class="countdown-unit">Kein Takt</div>
             </div>
           </div>
-          <div class="route-note">
-            Aktuell ist keine durchgehende Abfahrt innerhalb der nächsten ${WINDOW_MINUTES} Minuten im Plan.
-            ${route.note}
-          </div>
+          <div class="route-note">${route.note}</div>
         `;
       } else {
         const next = departures[0];
@@ -1002,15 +1131,18 @@
 
         const legsHtml = next.legSchedule.map((entry) => {
           if (entry.type === "transfer") {
+            const isTight = entry.leg.min < 3;
             const planTag = entry.nextPlan ? `<span class="plan-tag">laut Plan</span>` : "";
+            const tightTag = isTight ? `<span class="warn-tag">knapp</span>` : "";
             return `
-              <div class="transfer-row">
+              <div class="transfer-row ${isTight ? "tight" : ""}">
                 <div class="transfer-main">
                   <span>↳ ${entry.leg.station}:</span>
                   <span class="badge badge-sm ${entry.nextCls}">${entry.nextBadge}</span>
                   <span>weiter ab</span>
                   <span class="transfer-next">${formatTimeHHMM(entry.nextDep)} Uhr</span>
                   ${planTag}
+                  ${tightTag}
                 </div>
                 <span class="leg-duration">${entry.leg.min} Min. Puffer</span>
               </div>
@@ -1034,7 +1166,7 @@
         heroCardEl.innerHTML = `
           <div class="hero-header">
             <div>
-              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id} ${planBadge}</div>
+              <div class="hero-label">Nächste Abfahrt · Strecke ${route.id}${dirLabel} ${planBadge}</div>
               <h2 class="hero-route-name">${route.title}</h2>
             </div>
             <div class="hero-countdown">
@@ -1064,11 +1196,7 @@
       depCountEl.textContent = `${departures.length} ${departures.length === 1 ? "Fahrt" : "Fahrten"}`;
 
       if (departures.length === 0) {
-        depListEl.innerHTML = `
-          <li class="empty-state">
-            Keine Abfahrten in den nächsten ${WINDOW_MINUTES} Minuten verfügbar (z. B. S45 Nachtpause).
-          </li>
-        `;
+        depListEl.innerHTML = `<li class="empty-state">Keine Abfahrten in den nächsten ${WINDOW_MINUTES} Minuten verfügbar.</li>`;
       } else {
         const badgesInline = route.badges
           .map((b) => `<span class="badge badge-sm ${b.cls}">${b.label}</span>`)
@@ -1083,6 +1211,7 @@
             .filter((entry) => entry.type === "transfer")
             .map((entry) => {
               const tPlan = entry.nextPlan ? `<span class="plan-tag">laut Plan</span>` : "";
+              const tTight = entry.leg.min < 3 ? `<span class="warn-tag">knapp</span>` : "";
               return `
                 <div class="dep-transfer-line">
                   <span>↳ ${entry.leg.station}:</span>
@@ -1090,6 +1219,7 @@
                   <span>ab <strong>${formatTimeHHMM(entry.nextDep)}</strong></span>
                   <span>(${entry.leg.min} Min.)</span>
                   ${tPlan}
+                  ${tTight}
                 </div>
               `;
             })
@@ -1118,6 +1248,24 @@
       }
     }
 
+    async function probeLiveApi(route) {
+      if (!route || !Array.isArray(route.stopIds) || route.stopIds.length === 0) return;
+      try {
+        const qs = route.stopIds.map((id) => `stopId=${encodeURIComponent(id)}`).join("&");
+        const res = await fetch(`/api/monitor?${qs}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const monitors = data?.data?.monitors || [];
+        if (monitors.length > 0) {
+          apiStatusDotEl.classList.add("live");
+          apiStatusTextEl.textContent = `Live-Modus: ${monitors.length} Monitore aktiv`;
+        }
+      } catch (_) {
+        apiStatusDotEl.classList.remove("live");
+        apiStatusTextEl.textContent = "Live-Modus (Wiener Linien API): Fallback · Plan";
+      }
+    }
+
     function updateClock() {
       const now = new Date();
       liveClockEl.textContent = formatTimeHHMMSS(now);
@@ -1130,11 +1278,13 @@
         autoRefreshTimer = null;
       }
       if (autoRefreshToggle.checked) {
-        autoRefreshTimer = setInterval(() => updateView(false), AUTO_REFRESH_MS);
+        autoRefreshTimer = setInterval(() => updateView(false, false), AUTO_REFRESH_MS);
       }
     }
 
-    refreshBtn.addEventListener("click", () => updateView(true));
+    dirForwardBtn.addEventListener("click", () => setDirection(false));
+    dirReturnBtn.addEventListener("click", () => setDirection(true));
+    refreshBtn.addEventListener("click", () => updateView(true, false));
     autoRefreshToggle.addEventListener("change", setupAutoRefresh);
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -1143,8 +1293,10 @@
         updateClock();
         updateHeroCountdown();
       }, 1000);
+      renderDirectionButtons();
       renderTabs();
-      updateView(false);
+      updateView(false, false);
+      probeLiveApi(ROUTES[currentRouteId]);
       setupAutoRefresh();
     });
   </script>
